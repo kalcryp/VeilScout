@@ -53,6 +53,6 @@ using System.Runtime.CompilerServices;
 // Sie können alle Werte angeben oder Standardwerte für die Build- und Revisionsnummern verwenden,
 // indem Sie "*" wie unten gezeigt eingeben:
 // [assembly: AssemblyVersion("1.0.*")]
-[assembly: AssemblyVersion("9.7.7.0")]
-[assembly: AssemblyFileVersion("9.7.7.0")]
-[assembly: AssemblyInformationalVersion("9.7.7")]
+[assembly: AssemblyVersion("9.7.8.0")]
+[assembly: AssemblyFileVersion("9.7.8.0")]
+[assembly: AssemblyInformationalVersion("9.7.8")]

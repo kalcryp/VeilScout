@@ -118,6 +118,30 @@ jobs:
               throw "Failed to apply release version $env:APP_VERSION to AssemblyInfo.cs."
           }
 
+      - name: "🔐 Write WB loot API config"
+        shell: pwsh
+        env:
+          WB_LOOT_API_KEY: ${{ secrets.WB_LOOT_API_KEY }}
+          WB_LOOT_API_BASE_URL: ${{ vars.WB_LOOT_API_BASE_URL }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:WB_LOOT_API_KEY)) {
+            Write-Warning "WB_LOOT_API_KEY not set; wb-loot-api.config.json will not be generated."
+            exit 0
+          }
+
+          $baseUrl = $env:WB_LOOT_API_BASE_URL
+          if ([string]::IsNullOrWhiteSpace($baseUrl)) {
+            $baseUrl = "https://apiwb-9u9h.onrender.com/"
+          }
+
+          $config = [ordered]@{
+            Enabled = $true
+            BaseUrl = $baseUrl
+            ApiKey  = $env:WB_LOOT_API_KEY
+          } | ConvertTo-Json
+          Set-Content -Path "src\VeilScout\wb-loot-api.config.json" -Value $config -Encoding UTF8
+          Write-Host "wb-loot-api.config.json generated for publish."
+
       - name: "🛠 Publish VeilScout application"
         shell: pwsh
         run: |
