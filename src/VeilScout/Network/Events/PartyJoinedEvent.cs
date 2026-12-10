@@ -18,19 +18,20 @@ public sealed class PartyJoinedEvent
 
         try
         {
-            if (!parameters.TryGetValue(8, out var partyUserGuidsParameter))
+            // Newer dumps show roster in 8/9 (same shape as PartyJoinRequest).
+            // Older protocol/comments show roster in 4/5.
+            if (parameters.TryGetValue(8, out var partyUserGuidsParameter)
+                && parameters.TryGetValue(9, out var partyUserNamesParameter))
             {
+                AddPartyUsers(partyUserGuidsParameter, partyUserNamesParameter);
                 return;
             }
 
-            if (!parameters.TryGetValue(9, out var partyUserNamesParameter))
+            if (parameters.TryGetValue(4, out var legacyGuidsParameter)
+                && parameters.TryGetValue(5, out var legacyNamesParameter))
             {
-                return;
+                AddPartyUsers(legacyGuidsParameter, legacyNamesParameter);
             }
-
-            AddPartyUsers(
-                partyUserGuidsParameter,
-                partyUserNamesParameter);
         }
         catch (Exception exception)
         {
