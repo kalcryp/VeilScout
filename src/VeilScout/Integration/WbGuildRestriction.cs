@@ -2,7 +2,7 @@
 
 public static class WbGuildRestriction
 {
-    public const string AllowedGuildName = "Sea-Sky Fraternity";
+    public const string AllowedGuildName = "True Gentleman";
 
     public static bool IsAllowedGuild(string guildName)
     {
