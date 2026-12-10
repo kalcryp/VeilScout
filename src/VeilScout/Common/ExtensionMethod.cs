@@ -103,10 +103,23 @@ public static class ExtensionMethod
     {
         try
         {
+            if (value is Guid guid)
+            {
+                return guid;
+            }
+
+            if (value is string guidString && Guid.TryParse(guidString, out var parsedGuid))
+            {
+                return parsedGuid;
+            }
+
             if (value is IEnumerable valueEnumerable)
             {
                 var myBytes = valueEnumerable.OfType<byte>().ToArray();
-                return new Guid(myBytes);
+                if (myBytes.Length == 16)
+                {
+                    return new Guid(myBytes);
+                }
             }
         }
         catch
