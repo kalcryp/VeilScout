@@ -14,7 +14,7 @@ jobs:
     name: Build and release application
     runs-on: windows-latest
     env:
-      Project_File_Path: src\StatisticsAnalysisTool\StatisticsAnalysisTool.csproj
+      Project_File_Path: src\VeilScout\VeilScout.csproj
       SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
       SPARKLE_PUBLIC_KEY: ${{ vars.SPARKLE_PUBLIC_KEY || secrets.SPARKLE_PUBLIC_KEY }}
       AUTHENTICODE_PUBLISHER_THUMBPRINT: ${{ vars.AUTHENTICODE_PUBLISHER_THUMBPRINT || secrets.AUTHENTICODE_PUBLISHER_THUMBPRINT }}
@@ -95,7 +95,30 @@ jobs:
               throw "SPARKLE_PRIVATE_KEY is required as a repository secret."
           }
 
-      - name: "🛠 Publish StatisticsAnalysisTool application"
+      - name: "🏷️ Apply release version to assembly"
+        shell: pwsh
+        run: |
+          $assemblyInfoPath = "src\VeilScout\Properties\AssemblyInfo.cs"
+          if (!(Test-Path -LiteralPath $assemblyInfoPath))
+          {
+              throw "AssemblyInfo file not found: $assemblyInfoPath"
+          }
+
+          $content = Get-Content -LiteralPath $assemblyInfoPath -Raw
+          $content = [regex]::Replace($content, 'AssemblyVersion\("[^"]*"\)', 'AssemblyVersion("' + $env:APP_VERSION_INFO + '")')
+          $content = [regex]::Replace($content, 'AssemblyFileVersion\("[^"]*"\)', 'AssemblyFileVersion("' + $env:APP_VERSION_INFO + '")')
+          $content = [regex]::Replace($content, 'AssemblyInformationalVersion\("[^"]*"\)', 'AssemblyInformationalVersion("' + $env:APP_VERSION + '")')
+          Set-Content -LiteralPath $assemblyInfoPath -Value $content -Encoding utf8 -NoNewline
+
+          $verifyContent = Get-Content -LiteralPath $assemblyInfoPath -Raw
+          $expectedInformational = 'AssemblyInformationalVersion("' + $env:APP_VERSION + '")'
+          $expectedFileVersion = 'AssemblyFileVersion("' + $env:APP_VERSION_INFO + '")'
+          if (!$verifyContent.Contains($expectedInformational) -or !$verifyContent.Contains($expectedFileVersion))
+          {
+              throw "Failed to apply release version $env:APP_VERSION to AssemblyInfo.cs."
+          }
+
+      - name: "🛠 Publish VeilScout application"
         shell: pwsh
         run: |
           dotnet publish $env:Project_File_Path `
@@ -114,7 +137,7 @@ jobs:
       - name: "🔎 Verify embedded NetSparkle public key"
         shell: pwsh
         run: |
-          $generatedSecurityFile = "src\StatisticsAnalysisTool\obj\x64\Release\Generated\AutoUpdateSecurityBuildSettings.g.cs"
+          $generatedSecurityFile = "src\VeilScout\obj\x64\Release\Generated\AutoUpdateSecurityBuildSettings.g.cs"
           if (!(Test-Path -LiteralPath $generatedSecurityFile))
           {
               throw "Generated NetSparkle security settings file was not created."
@@ -134,8 +157,8 @@ jobs:
       - name: "📦 Create release zip file"
         uses: vimtor/action-zip@v1
         with:
-          files: src\StatisticsAnalysisTool\bin\Release\publish
-          dest: StatisticsAnalysis-AlbionOnline-${{ steps.release_variables.outputs.artifact-tag-name }}-windows-x64.zip
+          files: src\VeilScout\bin\Release\publish
+          dest: VeilScout-${{ steps.release_variables.outputs.artifact-tag-name }}-windows-x64.zip
 
       - name: "🧱 Build release setup file"
         uses: Minionguyjpro/Inno-Setup-Action@v1.2.5
@@ -149,13 +172,13 @@ jobs:
         with:
           prerelease: ${{ steps.release_variables.outputs.is-pre-release }}
           files: |
-            StatisticsAnalysis-AlbionOnline-${{ steps.release_variables.outputs.artifact-tag-name }}-windows-x64.zip
-            StatisticsAnalysis-AlbionOnline-${{ steps.release_variables.outputs.artifact-tag-name }}-windows-x64.exe
+            VeilScout-${{ steps.release_variables.outputs.artifact-tag-name }}-windows-x64.zip
+            VeilScout-${{ steps.release_variables.outputs.artifact-tag-name }}-windows-x64.exe
 
       - name: "💾 Preserve installer for appcast signing"
         shell: pwsh
         run: |
-          $installerName = "StatisticsAnalysis-AlbionOnline-$env:APP_ARTIFACT_TAG_NAME-windows-x64.exe"
+          $installerName = "VeilScout-$env:APP_ARTIFACT_TAG_NAME-windows-x64.exe"
           $targetPath = Join-Path $env:RUNNER_TEMP $installerName
 
           Copy-Item -LiteralPath $installerName -Destination $targetPath -Force
@@ -198,12 +221,12 @@ jobs:
                 -Version $env:APP_VERSION `
                 -InstallerPath $env:APPCAST_INSTALLER_PATH `
                 -Repository "${{ github.repository }}" `
-                -OutputDirectory src\StatisticsAnalysisTool `
+                -OutputDirectory src\VeilScout `
                 -AppCastFileName $appCastFile `
                 -ToolPath $env:NETSPARKLE_APPCAST_TOOL
 
-              $appCastAddPaths.Add("src/StatisticsAnalysisTool/$appCastFile")
-              $appCastAddPaths.Add("src/StatisticsAnalysisTool/$appCastFile.signature")
+              $appCastAddPaths.Add("src/VeilScout/$appCastFile")
+              $appCastAddPaths.Add("src/VeilScout/$appCastFile.signature")
           }
 
           "add-paths<<EOF" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append

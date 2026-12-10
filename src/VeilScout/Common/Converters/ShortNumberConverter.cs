@@ -1,0 +1,23 @@
+﻿using System;
+using System.Globalization;
+using System.Windows.Data;
+
+namespace VeilScout.Common.Converters;
+
+public class ShortNumberConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        if (!decimal.TryParse(value?.ToString(), out var doubleNumber))
+        {
+            return 0;
+        }
+        
+        return doubleNumber.GetShortNumber(culture);
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        throw new NotImplementedException();
+    }
+}

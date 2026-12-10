@@ -339,4 +339,4 @@ ASALocalRun/
 .build-verify/
 
 # wb-loot-api: config local con la API key del gremio, nunca se versiona
-src/StatisticsAnalysisTool/wb-loot-api.config.json
+src/VeilScout/wb-loot-api.config.json

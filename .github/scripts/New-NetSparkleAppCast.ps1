@@ -143,7 +143,7 @@ $installerSignature = Get-NetSparkleSignature -Path $installer.FullName -SignerP
 
 Write-AppCast `
     -Path $appCastPath `
-    -Title "Statistics Analysis Tool" `
+    -Title "VeilScout" `
     -Description "Most recent changes with link to updates." `
     -ReleaseUrl $releaseUrl `
     -Version $Version `

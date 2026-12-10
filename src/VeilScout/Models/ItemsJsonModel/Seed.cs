@@ -1,0 +1,12 @@
+﻿using System.Text.Json.Serialization;
+
+namespace VeilScout.Models.ItemsJsonModel;
+
+public class Seed
+{
+    [JsonPropertyName("@chance")]
+    public string Chance { get; set; }
+
+    [JsonPropertyName("@amount")]
+    public string Amount { get; set; }
+}

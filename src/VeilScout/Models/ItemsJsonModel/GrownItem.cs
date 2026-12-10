@@ -1,0 +1,18 @@
+﻿using System.Text.Json.Serialization;
+
+namespace VeilScout.Models.ItemsJsonModel;
+
+public class GrownItem
+{
+    [JsonPropertyName("@uniquename")]
+    public string UniqueName { get; set; }
+
+    [JsonPropertyName("@growtime")]
+    public string GrowTime { get; set; }
+
+    [JsonPropertyName("@fame")]
+    public string Fame { get; set; }
+
+    [JsonPropertyName("offspring")]
+    public Offspring OffSpring { get; set; }
+}

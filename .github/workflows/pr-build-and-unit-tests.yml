@@ -21,8 +21,8 @@ jobs:
         configuration: [Release]
     runs-on: windows-2022
     env:
-      Solution_Path: src\StatisticsAnalysisTool.sln
-      Test_Project_Path: src\StatisticsAnalysisTool.UnitTests\StatisticsAnalysisTool.UnitTests.csproj
+      Solution_Path: src\VeilScout.sln
+      Test_Project_Path: src\VeilScout.UnitTests\VeilScout.UnitTests.csproj
 
     steps:
       - name: Checkout

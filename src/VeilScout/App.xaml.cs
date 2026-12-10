@@ -1,0 +1,349 @@
+using Notification.Wpf;
+using Serilog;
+using Serilog.Events;
+using VeilScout.Backup;
+using VeilScout.Common;
+using VeilScout.Common.UserSettings;
+using VeilScout.Diagnostics;
+using VeilScout.Enumerations;
+using VeilScout.GameFileData;
+using VeilScout.Localization;
+using VeilScout.Network;
+using VeilScout.Network.Manager;
+using VeilScout.Notification;
+using VeilScout.Updater;
+using VeilScout.ViewModels;
+using VeilScout.Views;
+using System;
+using System.Diagnostics;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Threading;
+
+namespace VeilScout;
+
+public partial class App
+{
+    private MainWindowViewModel _mainWindowViewModel;
+    private TrackingController _trackingController;
+    private ServerUserDataCoordinator _serverUserDataCoordinator;
+    private bool _isEarlyShutdown;
+
+    protected override async void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        try
+        {
+            Current.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+
+            AppDataPaths.EnsureBaseDirectory();
+            var migrationMessages = AppDataMigration.MigrateLegacyRuntimeData();
+            AppDataPaths.EnsureRuntimeDirectories();
+            InitLogger();
+            AppDataMigration.LogMessages(migrationMessages);
+            Log.Information("Tool started with v{Version}", Assembly.GetExecutingAssembly().GetName().Version);
+
+            SystemInfo.LogSystemInfo();
+            DebugConsole.UseEnums(typeof(EventCodes), typeof(OperationCodes));
+
+            AppDomain.CurrentDomain.UnhandledException += CurrentDomain_UnhandledException;
+            TaskScheduler.UnobservedTaskException += TaskScheduler_UnobservedTaskException;
+
+            await SettingsController.LoadSettingsAsync();
+
+            if (SettingsController.CurrentSettings.IsOpenDebugConsoleWhenStartingTheToolChecked)
+            {
+                DebugConsole.Attach("SAT Debug Console");
+                DebugConsole.Configure(SettingsController.CurrentSettings.DebugConsoleFilter);
+            }
+
+            Culture.SetCulture(Culture.GetCultureByIetfLanguageTag(SettingsController.CurrentSettings.CurrentCultureIetfLanguageTag));
+            if (!LocalizationController.Init())
+            {
+                _isEarlyShutdown = true;
+                Current.Shutdown();
+                return;
+            }
+
+            if (!ShowFirstStartGuideIfNeeded())
+            {
+                _isEarlyShutdown = true;
+                Current.Shutdown();
+                return;
+            }
+
+            if (!await GameData.InitializeMainGameDataFilesAsync(SettingsController.CurrentSettings.ServerType))
+            {
+                _isEarlyShutdown = true;
+                Current.Shutdown();
+                return;
+            }
+
+            ShowNpcapInfoDialogOnFirstStart();
+
+            await BackupController.DeleteOldestBackupsIfNeededAsync();
+
+            Current.ShutdownMode = ShutdownMode.OnMainWindowClose;
+            AppDataPaths.SetActiveUserDataServer(SettingsController.CurrentSettings.StartupUserDataServerLocation);
+
+            RegisterServicesEarly();
+            Current.MainWindow = new MainWindow(_mainWindowViewModel);
+            RegisterServicesLate();
+
+            await _mainWindowViewModel.InitMainWindowDataAsync();
+            await _serverUserDataCoordinator.SyncCurrentServerAsync();
+            await _trackingController.InitTrackingAsync();
+
+            // Cada vez que se abre la app, garantizamos que exista una sesión de
+            // WB creada en la base de datos: retoma la que ya estuviera abierta
+            // (por ejemplo si la app se cerró sin terminarla la vez anterior) o
+            // crea una nueva. No bloqueante para el resto del arranque más allá
+            // de esta espera puntual - si wb-loot-api no responde, el apartado
+            // "Sesión de WB" simplemente queda mostrando el error, sin tumbar la app.
+            _ = _mainWindowViewModel.WbSessionBindings.InitializeAsync();
+
+            Current.MainWindow.Show();
+
+            await AutoUpdateController.StartBackgroundUpdateLoopAsync();
+
+            Utilities.AnotherAppToStart(SettingsController.CurrentSettings.AnotherAppToStartPath);
+        }
+        catch (Exception ex)
+        {
+            _isEarlyShutdown = true;
+            try
+            {
+                Log.Fatal(ex, "An unexpected fatal error has occurred.");
+                MessageBox.Show("An unexpected error has occurred.",
+                    "VeilScout",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+            finally
+            {
+                await Log.CloseAndFlushAsync();
+            }
+
+            Current.Shutdown();
+        }
+    }
+
+    private static void ShowNpcapInfoDialogOnFirstStart()
+    {
+        if (!SettingsController.CurrentSettings.IsNpcapInfoDialogShownOnStart)
+        {
+            return;
+        }
+
+        var dialog = new DialogWindow(
+            LocalizationController.Translation("NPCAP_INFO_DIALOG_TITLE"),
+            LocalizationController.Translation("NPCAP_INFO_DIALOG_MESSAGE"),
+            DialogType.Ok,
+            "https://npcap.com/",
+            LocalizationController.Translation("NPCAP_INFO_DIALOG_LINK_TEXT"),
+            300d);
+
+        dialog.ShowDialog();
+
+        SettingsController.CurrentSettings.IsNpcapInfoDialogShownOnStart = false;
+    }
+
+    private static bool ShowFirstStartGuideIfNeeded()
+    {
+        if (SettingsController.CurrentSettings.HasCompletedFirstStartGuide)
+        {
+            return true;
+        }
+
+        Log.Information("First start guide opened.");
+        var dialog = new FirstStartGuideWindow();
+        var result = dialog.ShowDialog();
+
+        if (result is true)
+        {
+            Log.Information("First start guide completed.");
+            return true;
+        }
+
+        Log.Information("First start guide closed before completion.");
+        return false;
+    }
+
+
+    private static void InitLogger()
+    {
+        Log.Logger = new LoggerConfiguration()
+            .WriteTo.Console()
+            .WriteTo.File(
+                AppDataPaths.LogFilePattern,
+                rollingInterval: RollingInterval.Day,
+                retainedFileCountLimit: 7,
+                restrictedToMinimumLevel: LogEventLevel.Information)
+            .MinimumLevel.Verbose()
+            .WriteTo.Debug(
+                restrictedToMinimumLevel: LogEventLevel.Verbose)
+            .CreateLogger();
+    }
+
+    private void RegisterServicesEarly()
+    {
+        ServiceLocator.Register<AlbionServerDetectionService>(new AlbionServerDetectionService());
+
+        _mainWindowViewModel = new MainWindowViewModel();
+        ServiceLocator.Register<MainWindowViewModel>(_mainWindowViewModel);
+
+        var satNotifications = new SatNotificationManager(new NotificationManager(Current.Dispatcher));
+        ServiceLocator.Register<SatNotificationManager>(satNotifications);
+    }
+
+    private void RegisterServicesLate()
+    {
+        _trackingController = new TrackingController(_mainWindowViewModel);
+        ServiceLocator.Register<TrackingController>(_trackingController);
+
+        _serverUserDataCoordinator = new ServerUserDataCoordinator(
+            ServiceLocator.Resolve<AlbionServerDetectionService>(),
+            _mainWindowViewModel,
+            _trackingController);
+        ServiceLocator.Register<ServerUserDataCoordinator>(_serverUserDataCoordinator);
+    }
+
+    private static void CurrentDomain_UnhandledException(object sender, UnhandledExceptionEventArgs e)
+    {
+        try
+        {
+            if (e.ExceptionObject is Exception exception)
+            {
+                Log.Fatal(exception, "Unhandled exception in {Source}", MethodBase.GetCurrentMethod()?.DeclaringType);
+            }
+            else
+            {
+                Log.Fatal("Unhandled exception object: {ExceptionObject} in {Source}", e.ExceptionObject, MethodBase.GetCurrentMethod()?.DeclaringType);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Fatal(ex, "Error during unhandled exception logging in {Source}", MethodBase.GetCurrentMethod()?.DeclaringType);
+        }
+        finally
+        {
+            Log.CloseAndFlush();
+        }
+    }
+
+    private void TaskScheduler_UnobservedTaskException(object sender, UnobservedTaskExceptionEventArgs e)
+    {
+        Log.Fatal(e.Exception, "Unhandled exception in TaskScheduler");
+        e.SetObserved();
+    }
+
+    private void Application_DispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        // Fixes a issue in the WPF clipboard handler.
+        // It is necessary to handle the unhandled exception in the Application.DispatcherUnhandledException event.
+        if (e.Exception is COMException comException
+            && comException.ErrorCode == -2147221040)
+        {
+            e.Handled = true;
+            return;
+        }
+
+        if (IsRecoverableLiveChartsTickerException(e.Exception))
+        {
+            Log.Debug(e.Exception, "Ignored a recoverable LiveCharts ticker disposal exception.");
+            e.Handled = true;
+            return;
+        }
+
+        try
+        {
+            Log.Fatal(e.Exception, "Unhandled exception in UI thread");
+        }
+        finally
+        {
+            Log.CloseAndFlush();
+            e.Handled = false;
+        }
+    }
+
+    private static bool IsRecoverableLiveChartsTickerException(Exception exception)
+    {
+        if (exception is not NullReferenceException)
+        {
+            return false;
+        }
+
+        var stackTrace = new StackTrace(exception, false);
+        return ContainsStackFrame(stackTrace, "LiveChartsCore.SkiaSharpView.WPF.Rendering.CompositionTargetTicker", "DisposeTicker")
+            && ContainsStackFrame(stackTrace, "LiveChartsCore.Motion.MotionCanvasComposer", "Dispose");
+    }
+
+    private static bool ContainsStackFrame(StackTrace stackTrace, string typeName, string methodName)
+    {
+        foreach (var frame in stackTrace.GetFrames())
+        {
+            var method = frame.GetMethod();
+            if (method?.Name == methodName
+                && method != null
+                && method.DeclaringType?.FullName == typeName)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        if (_isEarlyShutdown || _trackingController is null)
+        {
+            return;
+        }
+
+        try
+        {
+            ServiceLocator.Resolve<SatNotificationManager>().StopShowingNotifications();
+            AutoUpdateController.Dispose();
+            _trackingController?.StopTracking();
+            CriticalData.Save();
+
+            if (!BackupController.ExistBackupOnSettingConditions())
+            {
+                BackupController.Save();
+            }
+        }
+        finally
+        {
+            Log.CloseAndFlush();
+        }
+    }
+
+    private void OnSessionEnding(object sender, SessionEndingCancelEventArgs e)
+    {
+        if (_isEarlyShutdown || _trackingController is null)
+        {
+            return;
+        }
+
+        try
+        {
+            ServiceLocator.Resolve<SatNotificationManager>().StopShowingNotifications();
+            AutoUpdateController.Dispose();
+            _trackingController?.StopTracking();
+            CriticalData.Save();
+
+            if (!BackupController.ExistBackupOnSettingConditions())
+            {
+                BackupController.Save();
+            }
+        }
+        finally
+        {
+            Log.CloseAndFlush();
+        }
+    }
+}

@@ -1,0 +1,46 @@
+﻿using Albion.Network;
+using VeilScout.Common;
+using VeilScout.Enumerations;
+using VeilScout.Network.Operations.Responses;
+using VeilScout.ViewModels;
+using System.Threading.Tasks;
+
+namespace VeilScout.Network.Handler
+{
+    public class JoinResponseHandler : ResponsePacketHandler<JoinResponse>
+    {
+        private readonly TrackingController _trackingController;
+        private readonly MainWindowViewModel _mainWindowViewModel;
+        public JoinResponseHandler(TrackingController trackingController, MainWindowViewModel mainWindowViewModel) : base((int)OperationCodes.Join)
+        {
+            _trackingController = trackingController;
+            _mainWindowViewModel = mainWindowViewModel;
+        }
+
+        protected override async Task OnActionAsync(JoinResponse value)
+        {
+            _mainWindowViewModel.TrackingUsername = value.Username;
+            _mainWindowViewModel.TrackingGuildName = value.GuildName;
+            _mainWindowViewModel.TrackingAllianceName = value.AllianceName;
+            _mainWindowViewModel.TrackingCurrentMapName = value.UniqueMapName;
+
+            _trackingController.UserObjectId = value.UserObjectId;
+            _trackingController.Username = value.Username;
+            _trackingController.SetTotalPlayerSilver(value.Silver.IntegerValue);
+            _trackingController.CurrentPlayerUsername = value.Username;
+            _trackingController.AddDungeon(value.MapType, value.DungeonGuid, value.MainMapIndex);
+
+            ResetFameCounterByMapChangeIfActive();
+
+            await Task.CompletedTask;
+        }
+
+        private void ResetFameCounterByMapChangeIfActive()
+        {
+            if (_mainWindowViewModel.IsTrackingResetByMapChangeActive)
+            {
+                _mainWindowViewModel.ResetMainCounters(true, true, true);
+            }
+        }
+    }
+}
