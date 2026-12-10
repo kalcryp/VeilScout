@@ -1,9 +1,0 @@
-﻿# Parametros reales de OtherGrabbedLoot
-# Pegar aqui la linea del evento 256 desde la consola de debug (DebugConsole.LogEvent).
-
-LOOT:   map[<pendiente captura en juego>]
-SILVER: map[<pendiente captura en juego>]
-
-# Timestamp de servidor detectado por ServerTimestampDetector: PENDIENTE (confirmar clave en primera sesion de juego)
-# Valor visto: <pendiente>
-# Rango de valores vistos en la sesion: <pendiente>
