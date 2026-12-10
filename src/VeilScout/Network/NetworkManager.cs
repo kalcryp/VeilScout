@@ -71,6 +71,7 @@ public class NetworkManager
         builder.AddEventHandler(new HealthUpdatesEventHandler(trackingController));
         builder.AddEventHandler(new PartyDisbandedEventHandler(trackingController));
         builder.AddEventHandler(new PartyJoinedEventHandler(trackingController));
+        builder.AddEventHandler(new PartyJoinRequestEventHandler(trackingController));
         builder.AddEventHandler(new PartyPlayerJoinedEventHandler(trackingController));
         builder.AddEventHandler(new PartyPlayerLeftEventHandler(trackingController));
         //builder.AddEventHandler(new PartyChangedOrderEventHandler(trackingController));
