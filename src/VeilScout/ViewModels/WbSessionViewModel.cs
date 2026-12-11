@@ -109,15 +109,19 @@ public class WbSessionViewModel : BaseViewModel
         }
     }
 
-    private static bool IsTrackedGuildAllowed()
+    /// <summary>
+    /// Gremio del personaje trackeado, o null si todavía no se resolvió (la app
+    /// puede arrancar con el personaje ya en juego y entonces nunca llega el
+    /// JoinResponse que completa LocalUserData).
+    /// </summary>
+    private static string GetTrackedGuildName()
     {
         if (!ServiceLocator.IsServiceInDictionary<TrackingController>())
         {
-            return false;
+            return null;
         }
 
-        var guild = ServiceLocator.Resolve<TrackingController>().EntityController.LocalUserData.GuildName;
-        return WbGuildRestriction.IsAllowedGuild(guild);
+        return ServiceLocator.Resolve<TrackingController>().EntityController.LocalUserData.GuildName;
     }
 
     /// <summary>
@@ -145,10 +149,29 @@ public class WbSessionViewModel : BaseViewModel
             return;
         }
 
-        if (!IsTrackedGuildAllowed())
+        // Despierta la API (Render free tier) mientras el usuario sigue entrando al
+        // juego: así "Nueva sesión" no paga el cold start del primer request.
+        _ = WbLootApiClient.Instance.WarmUpAsync();
+
+        // Puntero local: si la app se cerró sin terminar la sesión, mostrarla en la
+        // UI aunque el gremio todavía no esté resuelto (arranque con el personaje ya
+        // en juego). Evita crear una sesión duplicada sin darse cuenta.
+        var localSession = WbSessionLocalState.Load();
+        if (localSession is { Status: "open" } && CurrentSession == null)
+        {
+            CurrentSession = localSession;
+        }
+
+        // Solo se bloquea cuando el gremio SE CONOCE y no es el permitido. Al
+        // arrancar la app suele ser desconocido (el personaje ya estaba en juego
+        // y no llega JoinResponse), y bloquear ahí dejaba el auto-inicio sin
+        // efecto. El backend igual ancla todo al gremio de la API key.
+        var trackedGuild = GetTrackedGuildName();
+        if (WbGuildRestriction.IsBlockedGuild(trackedGuild))
         {
             StatusMessage = $"Sesión/Loot WB deshabilitado: el personaje trackeado no pertenece al gremio {WbGuildRestriction.AllowedGuildName}.";
-            Log.Information("[wb-session] Auto-inicio omitido: gremio trackeado no permitido ({Guild})", WbGuildRestriction.AllowedGuildName);
+            Log.Information("[wb-session] Auto-inicio omitido: gremio detectado '{TrackedGuild}' no permitido (permitido='{AllowedGuild}')",
+                trackedGuild, WbGuildRestriction.AllowedGuildName);
             return;
         }
 
@@ -248,18 +271,39 @@ public class WbSessionViewModel : BaseViewModel
             return;
         }
 
-        if (!IsTrackedGuildAllowed())
+        var trackedGuild = GetTrackedGuildName();
+        if (WbGuildRestriction.IsBlockedGuild(trackedGuild))
         {
             StatusMessage = $"No se puede crear sesión: el personaje trackeado no pertenece al gremio {WbGuildRestriction.AllowedGuildName}.";
+            Log.Information("[wb-session] Creación manual bloqueada: gremio detectado '{TrackedGuild}' no permitido (permitido='{AllowedGuild}')",
+                trackedGuild, WbGuildRestriction.AllowedGuildName);
             return;
         }
 
         IsBusy = true;
         try
         {
-            // Verificación explícita pedida por el usuario: no crear una sesión
-            // nueva si ya hay una activa, para no perder de vista loot que se
-            // esté mandando a la sesión vieja.
+            // Camino rápido: si esta instalación ya sabe de una sesión abierta
+            // (la creó o la retomó antes), no se consulta al servidor antes de
+            // crear. Ese GET previo pagaba el cold start de Render free tier
+            // (hasta 10 s de timeout) y era la causa de que el botón tardara
+            // ~17 s. Solo se consulta al servidor cuando localmente no hay
+            // ninguna, para no duplicar una sesión creada desde otra PC/Discord.
+            if (CurrentSession is { Status: "open" })
+            {
+                StatusMessage = "Ya hay una sesión de WB activa. Terminala antes de abrir una nueva.";
+                return;
+            }
+
+            var localSession = WbSessionLocalState.Load();
+            if (localSession is { Status: "open" })
+            {
+                CurrentSession = localSession;
+                StatusMessage = "Ya hay una sesión de WB activa. Terminala antes de abrir una nueva.";
+                Log.Information("[wb-session] Creación evitada: ya había una sesión local abierta {SessionId}", localSession.Id);
+                return;
+            }
+
             var openSession = await WbLootApiClient.Instance.GetOpenSessionAsync();
             if (openSession != null)
             {

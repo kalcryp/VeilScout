@@ -305,6 +305,17 @@ public class EntityController
         });
     }
 
+    /// <summary>
+    /// True si ya se conoce al menos un miembro de party. Se usa para no aplicar
+    /// el filtro "solo loot de party" cuando el roster todavía está vacío (por
+    /// ejemplo tras reiniciar la app en medio de una party: el evento
+    /// PartyJoined no se vuelve a recibir y antes se ocultaba TODO el loot).
+    /// </summary>
+    public bool HasKnownPartyMembers()
+    {
+        return _knownEntities?.Any(x => x.Value?.IsInParty == true) ?? false;
+    }
+
     public bool IsEntityInParty(string name)
     {
         if (string.IsNullOrEmpty(name))

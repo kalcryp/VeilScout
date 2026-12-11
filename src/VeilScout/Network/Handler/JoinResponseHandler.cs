@@ -1,3 +1,4 @@
+using Serilog;
 using VeilScout.Common;
 using VeilScout.Common.UserSettings;
 using VeilScout.Enumerations;
@@ -76,6 +77,11 @@ public class JoinResponseHandler(TrackingController trackingController) : Respon
             AllianceName = value.AllianceName,
             IsReSpecActive = value.IsReSpecActive
         });
+
+        // Identidad local: se loguea el valor real (antes solo se logueaba el
+        // gremio permitido, lo que no permitía saber qué gremio se detectó).
+        Log.Information("[loot] JoinResponse: personaje='{Username}' gremio='{Guild}' alianza='{Alliance}'",
+            value.Username, value.GuildName, value.AllianceName);
 
         _mainWindowViewModel.DamageMeterBindings.SetLocalPlayer(value.UserGuid, value.Username);
     }

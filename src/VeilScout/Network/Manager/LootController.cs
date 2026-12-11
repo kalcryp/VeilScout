@@ -84,6 +84,7 @@ public class LootController : ILootController
         }
 
         if (_mainWindowViewModel.LoggingBindings.IsTrackingPartyLootOnly
+            && _trackingController.EntityController.HasKnownPartyMembers()
             && !_trackingController.EntityController.IsEntityInParty(loot.LootedByName)
             && !_trackingController.EntityController.IsEntityInParty(loot.LootedFromName))
         {
@@ -152,10 +153,26 @@ public class LootController : ILootController
 
     #endregion
 
+    private string _lastWbGuildGateLog;
+    private int _wbLootQueuedLogged;
+
     private bool IsTrackedGuildAllowedForWbLoot()
     {
         var guild = _trackingController?.EntityController?.LocalUserData?.GuildName;
-        return Integration.WbGuildRestriction.IsAllowedGuild(guild);
+        var guildText = string.IsNullOrWhiteSpace(guild) ? "<sin resolver>" : guild;
+        var blocked = Integration.WbGuildRestriction.IsBlockedGuild(guild);
+
+        // Se loguea solo cuando cambia el estado (no por cada loot): sirve para
+        // distinguir "no llegaron eventos" de "el filtro de gremio los descartó".
+        var logKey = $"{guildText}|blocked={blocked}";
+        if (logKey != _lastWbGuildGateLog)
+        {
+            _lastWbGuildGateLog = logKey;
+            Log.Information("[loot] Gremio local para WB: '{Guild}' | bloqueado={Blocked} | gremio permitido='{AllowedGuild}'",
+                guildText, blocked, Integration.WbGuildRestriction.AllowedGuildName);
+        }
+
+        return !blocked;
     }
 
     public async Task AddLootAsync(Loot loot)
@@ -181,6 +198,13 @@ public class LootController : ILootController
         // para no duplicar reglas de negocio en dos lenguajes.
         SendLootToWbLootApi(loot);
 
+        var queued = System.Threading.Interlocked.Increment(ref _wbLootQueuedLogged);
+        if (queued <= 3 || queued % 100 == 0)
+        {
+            Log.Information("[loot] Enviado a wb-loot-api ({Count}): {Looter} <- {LootedFrom} item={ItemIndex} qty={Quantity} silver={IsSilver}",
+                queued, loot.LootedByName, loot.LootedFromName, loot.ItemIndex, loot.Quantity, loot.IsSilver);
+        }
+
         if (loot.IsSilver || loot.IsTrash)
         {
             LootRegistryDiagnostics.Increment(LootRegistryCounter.LootDroppedAsTrash);
@@ -188,6 +212,7 @@ public class LootController : ILootController
         }
 
         if (_mainWindowViewModel.LoggingBindings.IsTrackingPartyLootOnly
+            && _trackingController.EntityController.HasKnownPartyMembers()
             && !_trackingController.EntityController.IsEntityInParty(loot.LootedByName)
             && !_trackingController.EntityController.IsEntityInParty(loot.LootedFromName))
         {

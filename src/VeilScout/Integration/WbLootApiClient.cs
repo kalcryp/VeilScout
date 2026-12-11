@@ -1,6 +1,8 @@
 using Serilog;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -37,6 +39,7 @@ public sealed class WbLootApiClient
 
     private readonly HttpClient _httpClient;
     private readonly WbLootApiConfig _config;
+    private readonly ConcurrentDictionary<string, int> _successCounts = new();
 
     /// <summary>
     /// True si wb-loot-api.config.json se cargó bien (BaseUrl + ApiKey
@@ -95,6 +98,15 @@ public sealed class WbLootApiClient
 
                 if (response.IsSuccessStatusCode)
                 {
+                    // Antes un POST exitoso no dejaba rastro: era imposible saber
+                    // si el loot se había mandado. Se loguea (throttled) para
+                    // poder verificar el pipeline de punta a punta.
+                    var okCount = _successCounts.AddOrUpdate(relativePath, 1, (_, current) => current + 1);
+                    if (okCount <= 3 || okCount % 100 == 0)
+                    {
+                        Log.Information("[wb-loot-api] {Path} OK ({Status}) acumulados={Count}", relativePath, (int)response.StatusCode, okCount);
+                    }
+
                     return;
                 }
 
@@ -122,6 +134,31 @@ public sealed class WbLootApiClient
         }
 
         Log.Error("[wb-loot-api] Se agotaron los reintentos para {Path}. Este dato se pierde (sin cola persistente).", relativePath);
+    }
+
+    /// <summary>
+    /// Despierta la API en segundo plano. Render free tier duerme la instancia y
+    /// el primer request puede tardar >10 s (timeout del HttpClient), que es lo
+    /// que hacía que "Nueva sesión" tardara ~17 s. Se llama al arrancar la app,
+    /// así cuando el usuario aprieta el botón la API ya está despierta.
+    /// </summary>
+    public async Task WarmUpAsync()
+    {
+        if (!_config.Enabled)
+        {
+            return;
+        }
+
+        var stopwatch = Stopwatch.StartNew();
+        try
+        {
+            using var response = await _httpClient.GetAsync("api/sessions?status=open");
+            Log.Information("[wb-loot-api] Warm-up {Status} en {Elapsed} ms", (int)response.StatusCode, stopwatch.ElapsedMilliseconds);
+        }
+        catch (Exception e)
+        {
+            Log.Information("[wb-loot-api] Warm-up falló en {Elapsed} ms: {Message}", stopwatch.ElapsedMilliseconds, e.Message);
+        }
     }
 
     /// <summary>
