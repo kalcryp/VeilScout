@@ -18,18 +18,38 @@ public class PartyDisbandedEventHandler : EventPacketHandler<PartyDisbandedEvent
 
     protected override async Task OnActionAsync(PartyDisbandedEvent value)
     {
-        // Wire 232 can carry a player-joined payload in current protocol.
+        // Wire 232 can carry a single party member in current protocol.
+        // The same shape is used for joins and departures, so use the current
+        // party state to decide which one it is.
         if (value.LooksLikePlayerJoined)
         {
-            Log.Debug("[party] PartyDisbanded-slot event treated as player join: {Name}", value.Username);
-            _trackingController?.EntityController?.AddEntity(new Entity
+            var entityController = _trackingController?.EntityController;
+            var localEntityGuid = entityController?.GetLocalEntity()?.Value?.UserGuid;
+
+            if (entityController is not null && localEntityGuid == value.UserGuid)
+            {
+                Log.Debug("[party] PartyDisbanded-slot event is local player leaving: {Name}", value.Username);
+                await entityController.ResetPartyMemberAsync();
+                await entityController.AddLocalEntityToPartyAsync();
+                return;
+            }
+
+            if (entityController is not null && entityController.IsEntityInParty(value.UserGuid))
+            {
+                Log.Debug("[party] PartyDisbanded-slot event is member leaving: {Name}", value.Username);
+                await entityController.RemoveFromPartyAsync(value.UserGuid);
+                return;
+            }
+
+            Log.Debug("[party] PartyDisbanded-slot event treated as member join: {Name}", value.Username);
+            entityController?.AddEntity(new Entity
             {
                 UserGuid = value.UserGuid,
                 Name = value.Username,
                 ObjectType = GameObjectType.Player,
                 ObjectSubType = GameObjectSubType.Mob
             });
-            await _trackingController?.EntityController?.AddToPartyAsync(value.UserGuid)!;
+            await entityController?.AddToPartyAsync(value.UserGuid)!;
             return;
         }
 

@@ -117,6 +117,7 @@ public class NetworkManager
         builder.AddRequestHandler(new LogoutStartRequestHandler(trackingController));
         builder.AddRequestHandler(new LogoutCancelRequestHandler(trackingController));
         builder.AddRequestHandler(new GetGuildAccountLogsRequestHandler(trackingController));
+        builder.AddRequestHandler(new PartyLeaveRequestHandler(trackingController));
 
         // Response
         builder.AddResponseHandler(new ChangeClusterResponseHandler(trackingController));
