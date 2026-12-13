@@ -393,8 +393,14 @@ public class MainWindowViewModel : BaseViewModel
 
         ItemsView = new ListCollectionView(ItemController.Items);
         InitAlerts();
-        await LoadUserDataForActiveServerAsync();
+
+        // Los filtros de notificaciones dependen solo de los settings, no de los
+        // datos de usuario. Se inicializan antes de la carga pesada para que el
+        // resumen ("Filtro: 4") esté correcto desde el primer render y para que
+        // el filtro de notificaciones nunca quede vacío si esa carga falla.
         LoggingBindings.Init();
+
+        await LoadUserDataForActiveServerAsync();
 
         LoadIconVisibility = Visibility.Hidden;
         IsFilterResetEnabled = true;

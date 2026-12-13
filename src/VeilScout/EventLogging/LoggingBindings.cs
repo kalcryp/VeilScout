@@ -69,6 +69,7 @@ public class LoggingBindings : BaseViewModel
     public LoggingBindings()
     {
         SubscribeLootingPlayers(_lootingPlayers);
+        Filters.CollectionChanged += FiltersCollectionChanged;
     }
 
     public void Init()
@@ -161,6 +162,15 @@ public class LoggingBindings : BaseViewModel
         {
             OnPropertyChanged(nameof(NotificationFilterSummary));
         }
+    }
+
+    // La colección de filtros se construye en Init(), pero la vista ya está
+    // enlazada antes: sin esta notificación el botón se queda con el resumen
+    // calculado sobre una colección vacía ("none") hasta que el usuario toca
+    // un checkbox. Notificar aquí mantiene el resumen correcto en el arranque.
+    private void FiltersCollectionChanged(object sender, NotifyCollectionChangedEventArgs args)
+    {
+        OnPropertyChanged(nameof(NotificationFilterSummary));
     }
 
     private void SubscribeLootingPlayers(ObservableCollection<LootingPlayer> lootingPlayers)
@@ -1687,8 +1697,25 @@ public class LoggingBindings : BaseViewModel
         get;
         set
         {
-            field = value;
+            if (ReferenceEquals(field, value))
+            {
+                return;
+            }
+
+            if (field is not null)
+            {
+                field.CollectionChanged -= FiltersCollectionChanged;
+            }
+
+            field = value ?? new();
+
+            if (field is not null)
+            {
+                field.CollectionChanged += FiltersCollectionChanged;
+            }
+
             OnPropertyChanged();
+            OnPropertyChanged(nameof(NotificationFilterSummary));
         }
     } = new();
 

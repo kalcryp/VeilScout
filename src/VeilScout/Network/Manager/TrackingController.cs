@@ -107,6 +107,40 @@ public class TrackingController : ITrackingController
             _mainWindowViewModel.LoggingBindings.GameLoggingCollectionView.Filter = IsNotificationVisible;
             _mainWindowViewModel.LoggingBindings.GameLoggingCollectionView.SortDescriptions.Add(new SortDescription(nameof(TrackingNotification.DateTime), ListSortDirection.Descending));
         }
+
+        SyncNotificationTypeFiltersFromBindings();
+    }
+
+    /// <summary>
+    /// Reconstruye la lista de tipos de notificación visibles a partir de los
+    /// filtros que ya cargó la UI. Si el orden de arranque cambia (o Init() no
+    /// llegó a ejecutarse), evita que la lista quede vacía y oculte todas las
+    /// notificaciones. No hace nada si los filtros aún no se construyeron.
+    /// </summary>
+    private void SyncNotificationTypeFiltersFromBindings()
+    {
+        var filters = _mainWindowViewModel?.LoggingBindings?.Filters;
+        if (filters == null || filters.Count == 0)
+        {
+            return;
+        }
+
+        _notificationTypesFilters.Clear();
+
+        foreach (var filter in filters)
+        {
+            if (filter.IsSelected != true || filter.LoggingFilterType == LoggingFilterType.ShowLootFromMob)
+            {
+                continue;
+            }
+
+            if (!_notificationTypesFilters.Contains(filter.LoggingFilterType))
+            {
+                _notificationTypesFilters.Add(filter.LoggingFilterType);
+            }
+        }
+
+        _ = NotificationUiFilteringAsync(_currentNotificationSearchText);
     }
 
     public async Task StartTrackingAsync()
