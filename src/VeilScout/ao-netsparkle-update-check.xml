@@ -5,10 +5,10 @@
     <description>Most recent changes with link to updates.</description>
     <language>en</language>
     <item>
-      <title>VeilScout v9.7.17</title>
-      <description><![CDATA[<a href="https://github.com/kalcryp/VeilScout/releases/tag/v9.7.17">View full patch notes on GitHub</a>]]></description>
-      <pubDate>Sun, 13 Dec 2026 07:15:11 +0000</pubDate>
-      <enclosure url="https://github.com/kalcryp/VeilScout/releases/download/v9.7.17/VeilScout-v9.7.17-windows-x64.exe" sparkle:version="9.7.17" sparkle:shortVersionString="9.7.17" sparkle:os="windows-x64" length="42969480" type="application/octet-stream" sparkle:edSignature="HpdSRBLRuSboyuRdEa3NMo2C6pOVpiUbOqd17jdluFIuUec9XMoZ3O/empPe3e17QUUrYWHm8qLeyVnQ5i2GCw==" sparkle:signature="HpdSRBLRuSboyuRdEa3NMo2C6pOVpiUbOqd17jdluFIuUec9XMoZ3O/empPe3e17QUUrYWHm8qLeyVnQ5i2GCw==" />
+      <title>VeilScout v9.7.18</title>
+      <description><![CDATA[<a href="https://github.com/kalcryp/VeilScout/releases/tag/v9.7.18">View full patch notes on GitHub</a>]]></description>
+      <pubDate>Sun, 13 Dec 2026 07:57:46 +0000</pubDate>
+      <enclosure url="https://github.com/kalcryp/VeilScout/releases/download/v9.7.18/VeilScout-v9.7.18-windows-x64.exe" sparkle:version="9.7.18" sparkle:shortVersionString="9.7.18" sparkle:os="windows-x64" length="42967793" type="application/octet-stream" sparkle:edSignature="pGFGch5g2QtrLS5lBetx7bgRnF9dgoIMTwJjFzqQrrcwM6w1tmIL1olEuqfeA3fQM6tfGGbDPNROtwUaRBL/Bw==" sparkle:signature="pGFGch5g2QtrLS5lBetx7bgRnF9dgoIMTwJjFzqQrrcwM6w1tmIL1olEuqfeA3fQM6tfGGbDPNROtwUaRBL/Bw==" />
     </item>
   </channel>
 </rss>
