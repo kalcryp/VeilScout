@@ -84,6 +84,9 @@ public class JoinResponseHandler(TrackingController trackingController) : Respon
             value.Username, value.GuildName, value.AllianceName);
 
         _mainWindowViewModel.DamageMeterBindings.SetLocalPlayer(value.UserGuid, value.Username);
+
+        // Auto-abrir/retomar sesión WB al detectar personaje válido (TG) si no hay una activa.
+        _ = _mainWindowViewModel.WbSessionBindings.TryAutoEnsureSessionForValidCharacterAsync(value.Username, value.GuildName);
     }
 
     private async Task SetApiUserData(JoinResponse value)

@@ -125,6 +125,63 @@ public class WbSessionViewModel : BaseViewModel
     }
 
     /// <summary>
+    /// Auto-abre/retoma sesión WB cuando se detecta un personaje válido.
+    /// "Válido" = nombre conocido y gremio permitido (True Gentleman).
+    /// No crea si ya hay sesión activa, hay actualización pendiente, falta config,
+    /// o el personaje/gremio no es válido. Seguro para llamar múltiples veces.
+    /// </summary>
+    public async Task TryAutoEnsureSessionForValidCharacterAsync(string username, string guildName)
+    {
+        if (IsBusy || IsSessionActive) return;
+        if (AutoUpdateController.IsUpdateAvailable) return;
+        if (!WbLootApiClient.Instance.IsEnabled) return;
+        if (string.IsNullOrWhiteSpace(username)) return;
+        if (!WbGuildRestriction.IsAllowedGuild(guildName)) return;
+
+        var localSession = WbSessionLocalState.Load();
+        if (localSession is { Status: "open" })
+        {
+            if (CurrentSession == null) CurrentSession = localSession;
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            if (CurrentSession is { Status: "open" }) return;
+
+            var openSession = await WbLootApiClient.Instance.GetOpenSessionAsync();
+            if (openSession != null)
+            {
+                CurrentSession = openSession;
+                WbSessionLocalState.Save(openSession);
+                StatusMessage = "Se retomó la sesión de WB activa.";
+                Log.Information("[wb-session] Retomada sesión abierta {SessionId} al detectar personaje válido {User}", openSession.Id, username);
+                await RehydrateLootAsync(openSession);
+                return;
+            }
+
+            WbSessionLocalState.Clear();
+            var created = await WbLootApiClient.Instance.CreateSessionAsync(createdByCharacterName: username);
+            if (created != null)
+            {
+                CurrentSession = created;
+                WbSessionLocalState.Save(created);
+                StatusMessage = "Se inició una nueva sesión de WB automáticamente.";
+                Log.Information("[wb-session] Nueva sesión creada automáticamente al detectar personaje válido {SessionId} user={User} guild={Guild}", created.Id, username, guildName);
+            }
+        }
+        catch (Exception e)
+        {
+            Log.Warning(e, "[wb-session] Auto-inicio al detectar personaje válido falló para {User}/{Guild}", username, guildName);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    /// <summary>
     /// Se llama una única vez al abrir la app (App.xaml.cs.OnStartup). Si la
     /// integración está desactivada (falta wb-loot-api.config.json) no hace
     /// nada más que avisarlo. Si ya había una sesión abierta para este gremio

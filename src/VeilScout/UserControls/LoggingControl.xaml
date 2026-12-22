@@ -516,6 +516,43 @@
                                     Content="{Binding LoggingBindings.Translation.CompareLogs, FallbackValue=COMPARE__LOGS}" FontSize="20" Click="BtnLogCompare_Click" />
                         </StackPanel>
                     </StackPanel>
+                    <Border Grid.Row="1" Margin="0,0,0,5" Padding="6" Background="{StaticResource SolidColorBrush.Background.2}" BorderBrush="{StaticResource SolidColorBrush.Background.4}" BorderThickness="1" CornerRadius="3">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <DockPanel Grid.Row="0" Margin="0,0,0,4">
+                                <TextBlock Text="Registro del cofre (capturado)" FontWeight="Bold" Foreground="{StaticResource SolidColorBrush.Text.1}" />
+                                <TextBlock DockPanel.Dock="Right" Foreground="{StaticResource SolidColorBrush.Text.4}" FontSize="12"
+                                           Text="{Binding LoggingBindings.VaultLogItems.Count, StringFormat='{}{0} filas'}"/>
+                            </DockPanel>
+                            <ListBox Grid.Row="1" ItemsSource="{Binding LoggingBindings.VaultLogItems}" MaxHeight="160" MinHeight="54"
+                                     Background="Transparent" BorderThickness="0"
+                                     ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,1">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="130"/>
+                                                <ColumnDefinition Width="160"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="60"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Foreground="{StaticResource SolidColorBrush.Text.4}" FontSize="12"
+                                                       Text="{Binding Timestamp, StringFormat='{}{0:dd/MM HH:mm:ss}'}"/>
+                                            <TextBlock Grid.Column="1" Foreground="{StaticResource SolidColorBrush.Text.2}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                                       Text="{Binding PlayerName}" ToolTip="{Binding PlayerName}"/>
+                                            <TextBlock Grid.Column="2" Foreground="{StaticResource SolidColorBrush.Text.1}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                                       Text="{Binding LocalizedName}" ToolTip="{Binding LocalizedName}"/>
+                                            <TextBlock Grid.Column="3" Foreground="{StaticResource SolidColorBrush.Accent.Blue.2}" FontSize="12" HorizontalAlignment="Right"
+                                                       Text="{Binding Quantity, StringFormat='{}x{0}'}"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Grid>
+                    </Border>
                     <Separator Grid.Row="2" Background="{StaticResource SolidColorBrush.Background.3}" Height="4" />
                     <vwp:VirtualizingItemsControl Grid.Row="3" ItemsSource="{Binding LoggingBindings.LootingPlayersCollectionView, IsAsync=True, Mode=OneWay}"
                                                   ItemTemplate="{StaticResource LootingPlayersTemplate}"
