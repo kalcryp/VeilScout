@@ -21,13 +21,16 @@ public class GetChestLogsResponseHandler : ResponsePacketHandler<GetChestLogsRes
 
     protected override async Task OnActionAsync(GetChestLogsResponse value)
     {
+        ChestLogCaptureStats stats = null;
         try
         {
+            stats = ServiceLocator.Resolve<MainWindowViewModel>()?.LoggingBindings?.ChestLogCaptureStats;
             var count = Math.Min(value.Timestamps.Count,
                 Math.Min(value.PlayerNames.Count, Math.Min(value.ItemIds.Count, value.Quantities.Count)));
 
             if (count <= 0)
             {
+                stats?.RecordResponse(0, 0, 0, 0, 0, 0, 0);
                 Log.Warning("[chest-log] GetChestLogs recibido pero sin filas parseables (ts={Ts} names={Names} items={Items} qty={Qty})",
                     value.Timestamps.Count, value.PlayerNames.Count, value.ItemIds.Count, value.Quantities.Count);
                 return;
@@ -78,6 +81,7 @@ public class GetChestLogsResponseHandler : ResponsePacketHandler<GetChestLogsRes
 
             if (items.Count == 0)
             {
+                stats?.RecordResponse(count, 0, skippedWithdrawals, skippedUnknownItems, skippedBadTimestamp, 0, 0);
                 Log.Warning("[chest-log] GetChestLogs parseado sin deposits válidos (count={Count} withdrawals={Withdrawals} unknownItems={Unknown} badTs={BadTs})",
                     count, skippedWithdrawals, skippedUnknownItems, skippedBadTimestamp);
                 return;
@@ -85,6 +89,8 @@ public class GetChestLogsResponseHandler : ResponsePacketHandler<GetChestLogsRes
 
             var mainWindowViewModel = ServiceLocator.Resolve<MainWindowViewModel>();
             var added = mainWindowViewModel?.LoggingBindings?.AddVaultLogItemsFromNetwork(items) ?? 0;
+            stats?.RecordResponse(count, items.Count, skippedWithdrawals, skippedUnknownItems, skippedBadTimestamp,
+                added, Math.Max(0, items.Count - added));
             Log.Information("[chest-log] GetChestLogs auto-importado: rows={Rows} added={Added} withdrawals={Withdrawals} unknownItems={Unknown} badTs={BadTs}",
                 items.Count, added, skippedWithdrawals, skippedUnknownItems, skippedBadTimestamp);
 
@@ -96,6 +102,7 @@ public class GetChestLogsResponseHandler : ResponsePacketHandler<GetChestLogsRes
         }
         catch (Exception e)
         {
+            stats?.RecordError();
             Log.Error(e, "[chest-log] Error procesando GetChestLogs");
         }
 

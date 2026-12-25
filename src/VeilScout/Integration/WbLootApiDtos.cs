@@ -145,6 +145,59 @@ public class CloseSessionRequestDto
 
     [JsonPropertyName("createdByCharacterName")]
     public string CreatedByCharacterName { get; set; }
+
+    [JsonPropertyName("captureDiag")]
+    public CaptureDiagnosticsDto CaptureDiag { get; set; }
+}
+
+/// <summary>
+/// Diagnóstico de captura del cofre. Viaja en el body del cierre y el server
+/// lo codifica de forma invisible en el reporte de Discord para poder auditar
+/// capturas parciales sin pedir logs al usuario ni cambiar el reporte visible.
+/// </summary>
+public class CaptureDiagnosticsDto
+{
+    [JsonPropertyName("v")]
+    public string AppVersion { get; set; }
+
+    [JsonPropertyName("r")]
+    public int Responses { get; set; }
+
+    [JsonPropertyName("e")]
+    public int EmptyResponses { get; set; }
+
+    [JsonPropertyName("row")]
+    public int RawRows { get; set; }
+
+    [JsonPropertyName("dep")]
+    public int DepositsBuilt { get; set; }
+
+    [JsonPropertyName("add")]
+    public int Added { get; set; }
+
+    [JsonPropertyName("dup")]
+    public int Duplicates { get; set; }
+
+    [JsonPropertyName("wd")]
+    public int Withdrawals { get; set; }
+
+    [JsonPropertyName("unk")]
+    public int UnknownItems { get; set; }
+
+    [JsonPropertyName("bts")]
+    public int BadTimestamps { get; set; }
+
+    [JsonPropertyName("err")]
+    public int HandlerErrors { get; set; }
+
+    [JsonPropertyName("loot")]
+    public int LootEntries { get; set; }
+
+    [JsonPropertyName("part")]
+    public int Participants { get; set; }
+
+    [JsonPropertyName("cdep")]
+    public int ClientDeposits { get; set; }
 }
 
 /// <summary>

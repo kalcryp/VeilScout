@@ -532,10 +532,11 @@ public class WbSessionViewModel : BaseViewModel
         // no hasta el instante con el que se empezó la validación (el modal puede
         // haber retrasado el cierre unos segundos).
         var nowUtc = DateTime.UtcNow;
+        MainWindowViewModel mainWindowViewModel = null;
         try
         {
             var trackingController = ServiceLocator.Resolve<TrackingController>();
-            var mainWindowViewModel = ServiceLocator.Resolve<MainWindowViewModel>();
+            mainWindowViewModel = ServiceLocator.Resolve<MainWindowViewModel>();
             var partyNames = mainWindowViewModel?.PartyBindings?.Party?.Select(x => x.Username)
                              ?? Enumerable.Empty<string>();
             var localPlayerName = trackingController?.EntityController?.LocalUserData?.Username;
@@ -588,6 +589,9 @@ public class WbSessionViewModel : BaseViewModel
             request.Participants = new List<string>();
             request.LootEntries = new List<ReviewLootEntryDto>();
         }
+
+        request.CaptureDiag = mainWindowViewModel?.LoggingBindings?.BuildCaptureDiagnostics(
+            request.LootEntries.Count, request.Participants.Count, request.Deposits.Count);
 
         return request;
     }

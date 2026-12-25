@@ -66,6 +66,13 @@ public class LoggingBindings : BaseViewModel
     private int _chestLogSourceCount;
     private int _lootLogFileCount;
 
+    public ChestLogCaptureStats ChestLogCaptureStats { get; } = new();
+
+    public Integration.CaptureDiagnosticsDto BuildCaptureDiagnostics(int lootEntries, int participants, int clientDeposits)
+    {
+        return ChestLogCaptureStats.Snapshot(lootEntries, participants, clientDeposits);
+    }
+
     public LoggingBindings()
     {
         SubscribeLootingPlayers(_lootingPlayers);
