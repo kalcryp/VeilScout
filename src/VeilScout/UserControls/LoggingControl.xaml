@@ -1,4 +1,4 @@
-<UserControl x:Class="VeilScout.UserControls.LoggingControl"
+﻿<UserControl x:Class="VeilScout.UserControls.LoggingControl"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -257,14 +257,14 @@
                                         </Style>
                                     </Ellipse.Style>
                                 </Ellipse>
-                                <TextBlock Text="Sesión WB:" FontWeight="Bold" Foreground="{StaticResource SolidColorBrush.Text.1}" Margin="0,0,8,0"/>
-                                <TextBlock Text="{Binding WbSessionBindings.SessionStatusText, FallbackValue=Sin sesión}" Foreground="{StaticResource SolidColorBrush.Text.2}" Margin="0,0,12,0"/>
+                                <TextBlock Text="Sesiﾃｳn WB:" FontWeight="Bold" Foreground="{StaticResource SolidColorBrush.Text.1}" Margin="0,0,8,0"/>
+                                <TextBlock Text="{Binding WbSessionBindings.SessionStatusText, FallbackValue=Sin sesiﾃｳn}" Foreground="{StaticResource SolidColorBrush.Text.2}" Margin="0,0,12,0"/>
                                 <TextBlock Text="{Binding WbSessionBindings.SessionIdText, FallbackValue=-}" Foreground="{StaticResource SolidColorBrush.Text.4}" TextTrimming="CharacterEllipsis" MaxWidth="260"/>
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding WbSessionBindings.StatusMessage}" Foreground="{StaticResource SolidColorBrush.Text.4}" Margin="0,0,10,0" VerticalAlignment="Center" MaxWidth="420" TextTrimming="CharacterEllipsis"/>
-                                <Button Content="Terminar sesión" Height="26" MinWidth="120" Margin="0,0,8,0" Command="{Binding WbSessionBindings.EndSessionCommand}" IsEnabled="{Binding WbSessionBindings.IsSessionActive}"/>
-                                <Button Content="Nueva sesión" Height="26" MinWidth="120" Command="{Binding WbSessionBindings.NewSessionCommand}"/>
+                                <Button Content="Terminar sesiﾃｳn" Height="26" MinWidth="120" Margin="0,0,8,0" Command="{Binding WbSessionBindings.EndSessionCommand}" IsEnabled="{Binding WbSessionBindings.IsSessionActive}"/>
+                                <Button Content="Nueva sesiﾃｳn" Height="26" MinWidth="120" Command="{Binding WbSessionBindings.NewSessionCommand}"/>
                             </StackPanel>
                         </DockPanel>
                     </Border>

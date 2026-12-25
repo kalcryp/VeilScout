@@ -1331,6 +1331,7 @@ public class LoggingBindings : BaseViewModel
         [ChestLogCount.ToString(CultureInfo.InvariantCulture), LootLogCount.ToString(CultureInfo.InvariantCulture)]);
     public string LootComparatorLogCountTooltip => LocalizationController.Translation("LOOT_COMPARATOR_LOG_COUNT_TOOLTIP");
 
+
     private static string BuildFilterSummary(string filterName, int selectedCount, int totalCount)
     {
         var selectedText = selectedCount switch

@@ -1,4 +1,4 @@
-using Serilog;
+﻿using Serilog;
 using VeilScout.Cluster;
 using VeilScout.Common;
 using VeilScout.Diagnostics;
@@ -27,16 +27,16 @@ public class LootController : ILootController
     private readonly MainWindowViewModel _mainWindowViewModel;
     private readonly List<LootLoggerObject> _lootLoggerObjects = [];
 
-    // Lista SIN límite, exclusiva para exportar CSV/JSON. La de arriba (_lootLoggerObjects)
+    // Lista SIN lﾃｭmite, exclusiva para exportar CSV/JSON. La de arriba (_lootLoggerObjects)
     // se recorta a MaxLoot entradas para que la tabla en pantalla no se cuelgue en sesiones
-    // largas de farmeo - pero esa misma lista era también la fuente de la exportación, así
-    // que después de superar MaxLoot el CSV/JSON quedaba incompleto (perdía las entradas más
-    // viejas de la sesión). Esta lista aparte se llena en paralelo y nunca se recorta.
+    // largas de farmeo - pero esa misma lista era tambiﾃｩn la fuente de la exportaciﾃｳn, asﾃｭ
+    // que despuﾃｩs de superar MaxLoot el CSV/JSON quedaba incompleto (perdﾃｭa las entradas mﾃ｡s
+    // viejas de la sesiﾃｳn). Esta lista aparte se llena en paralelo y nunca se recorta.
     private readonly List<LootLoggerObject> _lootLoggerObjectsForExport = [];
 
     // La lista de export se llena desde el hilo de red y se lee desde la UI
-    // (export CSV/JSON y ahora el cierre de sesión). Sin lock, un snapshot
-    // podía caer justo mientras se agregaba una entrada y tirar
+    // (export CSV/JSON y ahora el cierre de sesiﾃｳn). Sin lock, un snapshot
+    // podﾃｭa caer justo mientras se agregaba una entrada y tirar
     // "Collection was modified" o leer una lista a medio actualizar.
     private readonly object _exportLock = new();
     private ItemContainerObject _currentItemContainer;
@@ -52,9 +52,10 @@ public class LootController : ILootController
         _trackingController = trackingController;
         _mainWindowViewModel = mainWindowViewModel;
 
-#if DEBUG
-        _ = AddTestLootNotificationsAsync(20);
-#endif
+        // Debug loot injection disabled: it polluted real WB reports with fake DebugLooter* rows.
+        // #if DEBUG
+        // _ = AddTestLootNotificationsAsync(20);
+        // #endif
     }
 
     public void RegisterEvents()
@@ -163,7 +164,7 @@ public class LootController : ILootController
         var blocked = Integration.WbGuildRestriction.IsBlockedGuild(guild);
 
         // Se loguea solo cuando cambia el estado (no por cada loot): sirve para
-        // distinguir "no llegaron eventos" de "el filtro de gremio los descartó".
+        // distinguir "no llegaron eventos" de "el filtro de gremio los descartﾃｳ".
         var logKey = $"{guildText}|blocked={blocked}";
         if (logKey != _lastWbGuildGateLog)
         {
@@ -192,9 +193,9 @@ public class LootController : ILootController
             return;
         }
 
-        // Hook wb-loot-api: se manda TODO (incluida plata suelta e ítems trash) antes
+        // Hook wb-loot-api: se manda TODO (incluida plata suelta e ﾃｭtems trash) antes
         // de cualquier filtro de la herramienta original. El filtro de negocio real
-        // (entryType === "item" && isTrash === false) se aplica en wb-loot-api, no acá,
+        // (entryType === "item" && isTrash === false) se aplica en wb-loot-api, no acﾃ｡,
         // para no duplicar reglas de negocio en dos lenguajes.
         SendLootToWbLootApi(loot);
 
@@ -291,10 +292,10 @@ public class LootController : ILootController
                 Quantity = loot.Quantity,
                 LootedByName = loot.LootedByName,
                 LootedFromName = loot.LootedFromName,
-                // No resolvemos el gremio del origen acá a propósito: implicaría duplicar el
-                // lookup de EntityController para trash/plata también, y el campo es solo
-                // informativo (no lo usa el cálculo del split). Si hace falta más adelante,
-                // se puede mover este hook después de la resolución de entidades.
+                // No resolvemos el gremio del origen acﾃ｡ a propﾃｳsito: implicarﾃｭa duplicar el
+                // lookup de EntityController para trash/plata tambiﾃｩn, y el campo es solo
+                // informativo (no lo usa el cﾃ｡lculo del split). Si hace falta mﾃ｡s adelante,
+                // se puede mover este hook despuﾃｩs de la resoluciﾃｳn de entidades.
                 LootedFromGuild = null,
                 IsTrash = loot.IsTrash,
                 UtcPickupTime = loot.UtcPickupTime.ToString("O")
@@ -375,7 +376,7 @@ public class LootController : ILootController
 
     /// <summary>
     /// Copia segura de la lista de export, para leerla fuera del hilo de red
-    /// (por ejemplo al cerrar la sesión y armar el review).
+    /// (por ejemplo al cerrar la sesiﾃｳn y armar el review).
     /// </summary>
     public IReadOnlyList<LootLoggerObject> GetLootLoggerSnapshot()
     {
@@ -673,13 +674,13 @@ public class LootController : ILootController
 
     /// <summary>
     /// Repuebla TopLooters/LootLoggerStats/export en memoria a partir de loot
-    /// que wb-loot-api ya tiene guardado de la sesión de WB actual. Se llama
-    /// una única vez al arrancar la app, cuando WbSessionViewModel detecta que
-    /// se está retomando una sesión de WB que ya venía con progreso (por
-    /// ejemplo si la app se cerró sin apretar "Terminar sesión"). A propósito
-    /// NO llama a SendLootToWbLootApi: estos ítems ya están en la base, volver
-    /// a mandarlos los duplicaría. Tampoco dispara notificaciones toast, para
-    /// no spamear una por cada pickup histórico al abrir la app.
+    /// que wb-loot-api ya tiene guardado de la sesiﾃｳn de WB actual. Se llama
+    /// una ﾃｺnica vez al arrancar la app, cuando WbSessionViewModel detecta que
+    /// se estﾃ｡ retomando una sesiﾃｳn de WB que ya venﾃｭa con progreso (por
+    /// ejemplo si la app se cerrﾃｳ sin apretar "Terminar sesiﾃｳn"). A propﾃｳsito
+    /// NO llama a SendLootToWbLootApi: estos ﾃｭtems ya estﾃ｡n en la base, volver
+    /// a mandarlos los duplicarﾃｭa. Tampoco dispara notificaciones toast, para
+    /// no spamear una por cada pickup histﾃｳrico al abrir la app.
     /// </summary>
     public async Task RehydrateFromSessionAsync(IEnumerable<LootEntryDto> entries)
     {
@@ -702,7 +703,7 @@ public class LootController : ILootController
                 var item = ItemController.GetItemByUniqueName(entry.ItemName);
                 if (item == null)
                 {
-                    Log.Warning("[wb-session] No se pudo resolver el ítem {ItemName} al rehidratar la sesión, se omite", entry.ItemName);
+                    Log.Warning("[wb-session] No se pudo resolver el ﾃｭtem {ItemName} al rehidratar la sesiﾃｳn, se omite", entry.ItemName);
                     continue;
                 }
 

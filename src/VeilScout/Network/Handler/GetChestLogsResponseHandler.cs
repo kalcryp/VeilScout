@@ -1,4 +1,4 @@
-using Serilog;
+﻿using Serilog;
 using VeilScout.Common;
 using VeilScout.EventLogging;
 using VeilScout.Network.Manager;
@@ -28,20 +28,29 @@ public class GetChestLogsResponseHandler : ResponsePacketHandler<GetChestLogsRes
 
             if (count <= 0)
             {
-                Log.Information("[chest-log] GetChestLogs recibido pero sin filas parseables");
+                Log.Warning("[chest-log] GetChestLogs recibido pero sin filas parseables (ts={Ts} names={Names} items={Items} qty={Qty})",
+                    value.Timestamps.Count, value.PlayerNames.Count, value.ItemIds.Count, value.Quantities.Count);
                 return;
             }
 
             var items = new List<VaultContainerLogItem>(count);
+            var skippedWithdrawals = 0;
+            var skippedUnknownItems = 0;
+            var skippedBadTimestamp = 0;
             for (var i = 0; i < count; i++)
             {
                 var quantity = value.Quantities[i];
-                if (quantity <= 0) continue; // solo depositos
+                if (quantity <= 0)
+                {
+                    skippedWithdrawals++;
+                    continue; // solo depositos
+                }
 
                 var item = ItemController.GetItemByIndex(value.ItemIds[i]);
                 var itemName = item?.UniqueName;
                 if (string.IsNullOrWhiteSpace(itemName))
                 {
+                    skippedUnknownItems++;
                     continue;
                 }
 
@@ -52,6 +61,7 @@ public class GetChestLogsResponseHandler : ResponsePacketHandler<GetChestLogsRes
                 }
                 catch
                 {
+                    skippedBadTimestamp++;
                     continue;
                 }
 
@@ -68,13 +78,21 @@ public class GetChestLogsResponseHandler : ResponsePacketHandler<GetChestLogsRes
 
             if (items.Count == 0)
             {
-                Log.Information("[chest-log] GetChestLogs parseado sin deposits válidos (count={Count})", count);
+                Log.Warning("[chest-log] GetChestLogs parseado sin deposits válidos (count={Count} withdrawals={Withdrawals} unknownItems={Unknown} badTs={BadTs})",
+                    count, skippedWithdrawals, skippedUnknownItems, skippedBadTimestamp);
                 return;
             }
 
             var mainWindowViewModel = ServiceLocator.Resolve<MainWindowViewModel>();
             var added = mainWindowViewModel?.LoggingBindings?.AddVaultLogItemsFromNetwork(items) ?? 0;
-            Log.Information("[chest-log] GetChestLogs auto-importado: rows={Rows} added={Added}", items.Count, added);
+            Log.Information("[chest-log] GetChestLogs auto-importado: rows={Rows} added={Added} withdrawals={Withdrawals} unknownItems={Unknown} badTs={BadTs}",
+                items.Count, added, skippedWithdrawals, skippedUnknownItems, skippedBadTimestamp);
+
+            if (skippedUnknownItems > 0 || skippedBadTimestamp > 0)
+            {
+                Log.Warning("[chest-log] Captura de cofre parcial: unknownItems={Unknown} badTs={BadTs} (comparación puede quedar incompleta)",
+                    skippedUnknownItems, skippedBadTimestamp);
+            }
         }
         catch (Exception e)
         {
